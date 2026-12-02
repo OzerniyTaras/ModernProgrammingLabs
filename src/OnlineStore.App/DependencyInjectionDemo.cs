@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using OnlineStore.App.Services;
 using OnlineStore.Domain;
 
@@ -8,9 +9,20 @@ public static class DependencyInjectionDemo
 {
     public static void Run()
     {
-        Console.WriteLine("\n=== Dependency Injection Demo ===");
+        Console.WriteLine("\n=== Dependency Injection and Logging ===");
 
         var services = new ServiceCollection();
+
+        services.AddLogging(builder =>
+        {
+            builder.AddSimpleConsole(options =>
+            {
+                options.SingleLine = true;
+                options.TimestampFormat = "HH:mm:ss ";
+            });
+
+            builder.SetMinimumLevel(LogLevel.Information);
+        });
 
         services.AddTransient<
             INotificationService,
@@ -23,15 +35,50 @@ public static class DependencyInjectionDemo
         var orderService =
             provider.GetRequiredService<OrderApplicationService>();
 
+        Console.WriteLine("\n=== Successful Payment ===");
+
         var order = CreateOrder(101);
 
         orderService.PayOrder(order, new CardPayment());
 
         Console.WriteLine($"Order status: {order.Status}");
 
+        Console.WriteLine("\n=== Cancelled Order Payment ===");
+
+        var cancelledOrder = CreateOrder(103);
+        cancelledOrder.Cancel();
+
+        try
+        {
+            orderService.PayOrder(
+                cancelledOrder,
+                new CardPayment());
+
+            Console.WriteLine("Cancelled payment test: FAILED");
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.WriteLine($"Handled exception: {ex.Message}");
+            Console.WriteLine("Cancelled payment test: PASSED");
+        }
+
+        Console.WriteLine(
+            $"Order status: {cancelledOrder.Status}");
+
         Console.WriteLine("\n=== Alternative Implementation ===");
 
         var alternativeServices = new ServiceCollection();
+
+        alternativeServices.AddLogging(builder =>
+        {
+            builder.AddSimpleConsole(options =>
+            {
+                options.SingleLine = true;
+                options.TimestampFormat = "HH:mm:ss ";
+            });
+
+            builder.SetMinimumLevel(LogLevel.Information);
+        });
 
         alternativeServices.AddSingleton<
             INotificationService,
@@ -67,7 +114,7 @@ public static class DependencyInjectionDemo
         Console.WriteLine(
             $"Order status: {alternativeOrder.Status}");
 
-        Console.WriteLine("DI demonstration completed.");
+        Console.WriteLine("\nDI and Logging demonstration completed.");
     }
 
     private static Order CreateOrder(int id)
