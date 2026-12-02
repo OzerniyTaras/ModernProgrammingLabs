@@ -269,3 +269,5 @@ Console.WriteLine("\nProgram continues after error handling.");
 
 Console.WriteLine("\n========================================");
 Console.WriteLine("Demonstration completed.");
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+await ExternalContactsDemo.RunAsync();
