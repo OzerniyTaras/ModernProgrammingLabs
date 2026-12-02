@@ -25,17 +25,14 @@ public class OrderTests
     [Fact]
     public void Total_WhenProductsAdded_ReturnsCorrectSum()
     {
-        // Arrange
         var order = CreateOrder();
 
         var laptop = new Product(1, "Laptop", 25000m);
         var mouse = new Product(2, "Mouse", 500m);
 
-        // Act
         order.AddItem(laptop, 1);
         order.AddItem(mouse, 2);
 
-        // Assert
         Assert.Equal(26000m, order.Total);
     }
 
@@ -46,14 +43,11 @@ public class OrderTests
     public void Total_WhenQuantityChanges_ReturnsCorrectSum(
         int quantity, int expectedTotal)
     {
-        // Arrange
         var order = CreateOrder();
         var product = new Product(1, "Mouse", 500m);
 
-        // Act
         order.AddItem(product, quantity);
 
-        // Assert
         Assert.Equal((decimal)expectedTotal, order.Total);
     }
 
@@ -63,11 +57,9 @@ public class OrderTests
     public void AddItem_WhenQuantityIsInvalid_ThrowsException(
         int quantity)
     {
-        // Arrange
         var order = CreateOrder();
         var product = new Product(1, "Mouse", 500m);
 
-        // Act and Assert
         Assert.Throws<ArgumentOutOfRangeException>(
             () => order.AddItem(product, quantity));
 
@@ -79,17 +71,103 @@ public class OrderTests
     [Fact]
     public void Pay_WhenPaymentSucceeds_ChangesStatusToPaid()
     {
-        // Arrange
         var order = CreateOrder();
         var product = new Product(1, "Mouse", 500m);
 
         order.AddItem(product, 2);
 
-        // Act
         order.Pay(new CardPayment());
 
-        // Assert
         Assert.Equal(OrderStatus.Paid, order.Status);
         Assert.Equal(1000m, order.Total);
+    }
+
+    [Fact]
+    public void Pay_WhenAlreadyPaid_ThrowsException()
+    {
+        var order = CreateOrder();
+        var product = new Product(1, "Mouse", 500m);
+
+        order.AddItem(product, 2);
+        order.Pay(new CardPayment());
+
+        Assert.Throws<InvalidOperationException>(
+            () => order.Pay(new CardPayment()));
+
+        Assert.Equal(OrderStatus.Paid, order.Status);
+        Assert.Equal(1000m, order.Total);
+    }
+
+    [Fact]
+    public void Pay_WhenSuccessful_RaisesOrderPaidEvent()
+    {
+        var order = CreateOrder();
+        order.AddItem(new Product(1, "Mouse", 500m), 1);
+
+        int eventCount = 0;
+
+        order.OrderPaid += _ => eventCount++;
+
+        order.Pay(new CardPayment());
+
+        Assert.Equal(1, eventCount);
+        Assert.Equal(OrderStatus.Paid, order.Status);
+    }
+
+    [Fact]
+    public void Pay_WhenRepeated_DoesNotRaiseEventAgain()
+    {
+        var order = CreateOrder();
+        order.AddItem(new Product(1, "Mouse", 500m), 1);
+
+        int eventCount = 0;
+
+        order.OrderPaid += _ => eventCount++;
+
+        order.Pay(new CardPayment());
+
+        Assert.Throws<InvalidOperationException>(
+            () => order.Pay(new CardPayment()));
+
+        Assert.Equal(1, eventCount);
+        Assert.Equal(OrderStatus.Paid, order.Status);
+    }
+
+    [Fact]
+    public void Pay_WhenSuccessful_NotifiesTwoSubscribers()
+    {
+        var order = CreateOrder();
+        order.AddItem(new Product(1, "Mouse", 500m), 1);
+
+        int notificationCount = 0;
+        int loggingCount = 0;
+
+        order.OrderPaid += _ => notificationCount++;
+        order.OrderPaid += _ => loggingCount++;
+
+        order.Pay(new CardPayment());
+
+        Assert.Equal(1, notificationCount);
+        Assert.Equal(1, loggingCount);
+        Assert.Equal(OrderStatus.Paid, order.Status);
+    }
+
+    [Fact]
+    public void Pay_WhenPaymentFails_DoesNotRaiseEvent()
+    {
+        var order = CreateOrder();
+        order.AddItem(new Product(1, "Mouse", 500m), 1);
+
+        int eventCount = 0;
+
+        order.OrderPaid += _ => eventCount++;
+
+        var exception = Record.Exception(
+            () => order.Pay(new FailedPayment()));
+
+        Assert.NotNull(exception);
+        Assert.Equal(0, eventCount);
+        Assert.Equal(OrderStatus.Created, order.Status);
+        Assert.Equal(500m, order.Total);
     }
 }
